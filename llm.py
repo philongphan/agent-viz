@@ -10,4 +10,4 @@ client = AzureOpenAI(
     api_version=os.getenv("AZURE_OPENAI_API_VERSION", "2025-03-01-preview"),
 )
 
-DEPLOYMENT = os.environ["AZURE_OPENAI_DEPLOYMENT"]
+DEPLOYMENT = os.environ["AZURE_OPENAI_MODEL"]
