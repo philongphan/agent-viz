@@ -1,7 +1,9 @@
 # agent.py — Azure OpenAI agent loop, state management, and message helpers
 
+import argparse
 import json
 import logging
+from pathlib import Path
 from typing import Any
 
 from llm import DEPLOYMENT, client
@@ -27,17 +29,14 @@ Rules:
 # -----------------------------------------------------------------------------
 
 
-def build_state(title: str, input_files: list[str] | None = None) -> dict[str, Any]:
+def build_state(title: str, input_file: str | None = None) -> dict[str, Any]:
     turns = []
-    if input_files:
+    if input_file:
         turns.append(
             {
                 "label": "Turn 1",
                 "title": "Input",
-                "items": [
-                    {"type": "file", "label": "Input file", "name": p}
-                    for p in input_files
-                ],
+                "items": [{"type": "file", "label": "Input file", "name": input_file}],
             }
         )
     return {"title": title, "turns": turns, "conversation": []}
@@ -78,12 +77,16 @@ def finalize_state(
 
 
 def run_agent(
-    user_prompt: str,
+    input_file: str,
+    guideline: str,
     title: str = "Agent run",
-    input_files: list[str] | None = None,
     max_steps: int = 8,
 ) -> dict[str, Any]:
-    state = build_state(title=title, input_files=input_files)
+    user_prompt = (
+        f"Process the file {input_file} according to our guidelines:\n{guideline}"
+    )
+
+    state = build_state(title=title, input_file=input_file)
     state["conversation"].append({"role": "user", "content": user_prompt})
 
     messages = [
@@ -157,20 +160,38 @@ def run_agent(
 
 
 # -----------------------------------------------------------------------------
-# Example
+# CLI
 # -----------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    import logging
-
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )
 
+    parser = argparse.ArgumentParser(description="Run the document processing agent.")
+    parser.add_argument("--file", required=True, help="Path to the file to process.")
+    parser.add_argument(
+        "--guideline", required=True, help="Path to the guideline .md file."
+    )
+    parser.add_argument(
+        "--output",
+        default="./output/state.json",
+        help="Path for the output state JSON (default: ./output/state.json).",
+    )
+    args = parser.parse_args()
+
+    guideline_text = Path(args.guideline).read_text(encoding="utf-8")
+
     state = run_agent(
-        user_prompt=(""),
-        title="",
-        input_files=[""],
+        input_file=args.file,
+        guideline=guideline_text,
+        title=Path(args.file).stem,
     )
 
-    print(json.dumps(state, indent=2, ensure_ascii=False))
+    output_path = Path(args.output)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(
+        json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+
+    logger.info("Wrote state to %s", output_path)
