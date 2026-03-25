@@ -8,6 +8,8 @@ from typing import Any
 
 from azure_ocr_client import get_azure_ocr_data  # assumed external module
 
+from llm import DEPLOYMENT, client
+
 
 # -----------------------------------------------------------------------------
 # Tool implementations
@@ -67,6 +69,76 @@ def get_data(first_name: str, last_name: str, platform: str) -> dict:
     return {}
 
 
+def classify_document(document_types: list[str], text: str) -> str:
+    """
+    Runs an LLM call to classify `text` into one of the provided `document_types`.
+    Returns the matched document type as a plain string.
+    """
+    types_str = ", ".join(document_types)
+    response = client.chat.completions.create(
+        model=DEPLOYMENT,
+        temperature=0,
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    f"You are a document classifier. "
+                    f"Classify the document into exactly one of the following types: {types_str}. "
+                    f"Respond with only the document type, nothing else."
+                ),
+            },
+            {"role": "user", "content": text},
+        ],
+    )
+    return response.choices[0].message.content.strip()
+
+
+def validate_document(ruleset: str, text: str, ground_truth: dict) -> list[dict]:
+    """
+    Runs an LLM call to validate `text` against `ruleset` and `ground_truth`.
+
+    - For each field in `ground_truth`, the LLM checks whether the value found in
+      the document matches the expected value.
+    - For any other rules in `ruleset` (e.g. language check), the LLM validates
+      them independently from the document content.
+
+    Returns a list of {"name": str, "status": "success" | "failed"} dicts.
+    """
+    ground_truth_str = json.dumps(ground_truth, indent=2, ensure_ascii=False)
+
+    response = client.chat.completions.create(
+        model=DEPLOYMENT,
+        temperature=0,
+        response_format={"type": "json_object"},
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are a document validation assistant. "
+                    "You will be given a ruleset, a document text, and a ground truth dictionary. "
+                    "Your task:\n"
+                    "1. For each field in the ground truth, check whether the document contains "
+                    "a matching value. Report the field name and whether it matches.\n"
+                    "2. For any additional rules in the ruleset not covered by ground truth fields "
+                    "(e.g. language, format), validate them against the document independently.\n"
+                    'Respond with a JSON object: {"checks": [{"name": "<check name>", "status": "success" | "failed"}, ...]}'
+                ),
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"Ruleset:\n{ruleset}\n\n"
+                    f"Document text:\n{text}\n\n"
+                    f"Ground truth:\n{ground_truth_str}"
+                ),
+            },
+        ],
+    )
+
+    data = json.loads(response.choices[0].message.content)
+    return data.get("checks", [])
+
+
 TOOL_REGISTRY = {
     "list_files": list_files,
     "read_file": read_file,
@@ -78,6 +150,8 @@ TOOL_REGISTRY = {
     "enter_data": enter_data,
     "validate_data": validate_data,
     "get_data": get_data,
+    "classify_document": classify_document,
+    "validate_document": validate_document,
 }
 
 
@@ -188,6 +262,44 @@ TOOLS = [
         },
         ["first_name", "last_name", "platform"],
     ),
+    tool_schema(
+        "classify_document",
+        "Classify a document into one of the provided document types using an LLM.",
+        {
+            "document_types": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of valid document type strings to classify into.",
+            },
+            "text": {
+                "type": "string",
+                "description": "The extracted text content of the document.",
+            },
+        },
+        ["document_types", "text"],
+    ),
+    tool_schema(
+        "validate_document",
+        (
+            "Validate a document's content against a ruleset and a ground truth dictionary. "
+            "Returns a list of named checks, each marked as success or failed."
+        ),
+        {
+            "ruleset": {
+                "type": "string",
+                "description": "Text describing the validation rules to apply.",
+            },
+            "text": {
+                "type": "string",
+                "description": "The extracted text content of the document.",
+            },
+            "ground_truth": {
+                "type": "object",
+                "description": "Field-value pairs used as the expected reference (e.g. from a platform lookup).",
+            },
+        },
+        ["ruleset", "text", "ground_truth"],
+    ),
 ]
 
 
@@ -207,13 +319,27 @@ def execute_tool_call(tool_call) -> tuple[Any, dict[str, Any]]:
         result = {"error": str(exc)}
         status = "failed"
 
-    item = {
-        "type": "tool",
-        "name": tool_name,
-        "status": status,
-        "arguments": arguments,
-        "result": result,
-    }
+    if tool_name == "classify_document" and status == "success":
+        item = {
+            "type": "classification",
+            "label": "Classification",
+            "document_class": result,
+        }
+    elif tool_name == "validate_document" and status == "success":
+        item = {
+            "type": "validation",
+            "label": "Data validation",
+            "checks": result,
+        }
+    else:
+        item = {
+            "type": "tool",
+            "name": tool_name,
+            "status": status,
+            "arguments": arguments,
+            "result": result,
+        }
+
     return result, item
 
 

@@ -2,25 +2,12 @@
 
 import json
 import logging
-import os
 from typing import Any
 
-from openai import AzureOpenAI
-
+from llm import DEPLOYMENT, client
 from tools import TOOLS, run_tool_calls
 
-
-# -----------------------------------------------------------------------------
-# Configuration
-# -----------------------------------------------------------------------------
-
-client = AzureOpenAI(
-    azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
-    api_key=os.environ["AZURE_OPENAI_API_KEY"],
-    api_version=os.environ["AZURE_OPENAI_API_VERSION"],
-)
-
-DEPLOYMENT = os.environ["AZURE_OPENAI_DEPLOYMENT"]
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """
 You are an agent that can inspect files, extract information, compare platform data,
@@ -33,8 +20,6 @@ Rules:
 - Avoid destructive actions unless the user clearly asked for them.
 - Prefer concise answers.
 """.strip()
-
-logger = logging.getLogger(__name__)
 
 
 # -----------------------------------------------------------------------------
@@ -138,15 +123,33 @@ def run_agent(
         add_tool_turn(state, turn_number=turn_number, items=items)
 
         for item in items:
-            state["conversation"].append(
-                {
-                    "role": "tool",
-                    "name": item["name"],
-                    "status": item["status"],
-                    "arguments": item["arguments"],
-                    "result": item["result"],
-                }
-            )
+            item_type = item.get("type")
+            if item_type == "classification":
+                state["conversation"].append(
+                    {
+                        "role": "classification",
+                        "label": item["label"],
+                        "document_class": item["document_class"],
+                    }
+                )
+            elif item_type == "validation":
+                state["conversation"].append(
+                    {
+                        "role": "validation",
+                        "label": item["label"],
+                        "checks": item["checks"],
+                    }
+                )
+            else:
+                state["conversation"].append(
+                    {
+                        "role": "tool",
+                        "name": item["name"],
+                        "status": item["status"],
+                        "arguments": item["arguments"],
+                        "result": item["result"],
+                    }
+                )
 
         messages.extend(tool_messages)
 
@@ -158,6 +161,8 @@ def run_agent(
 # -----------------------------------------------------------------------------
 
 if __name__ == "__main__":
+    import logging
+
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )

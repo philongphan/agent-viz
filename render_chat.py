@@ -1,5 +1,26 @@
+# render_chat.py — renders agent state dict to a standalone HTML conversation view
+
 import json
+import re
 from html import escape
+
+import markdown as md
+
+
+# -----------------------------------------------------------------------------
+# Markdown
+# -----------------------------------------------------------------------------
+
+
+def render_markdown(text: str) -> str:
+    # Render # headers as normal-sized bold text instead of <h1>–<h6>
+    text = re.sub(r"^#{1,6}\s+(.+)$", r"**\1**", text, flags=re.MULTILINE)
+    return md.markdown(text, extensions=["nl2br"])
+
+
+# -----------------------------------------------------------------------------
+# Helpers
+# -----------------------------------------------------------------------------
 
 
 def pretty_json(value):
@@ -13,21 +34,11 @@ def state_to_events(state: dict) -> list[dict]:
     events = []
 
     if state.get("user_prompt"):
-        events.append(
-            {
-                "role": "user",
-                "content": state["user_prompt"],
-            }
-        )
+        events.append({"role": "user", "content": state["user_prompt"]})
 
     for turn in state.get("turns", []):
         if turn.get("assistant_summary"):
-            events.append(
-                {
-                    "role": "assistant",
-                    "content": turn["assistant_summary"],
-                }
-            )
+            events.append({"role": "assistant", "content": turn["assistant_summary"]})
 
         for item in turn.get("items", []):
             item_type = item.get("type")
@@ -40,7 +51,6 @@ def state_to_events(state: dict) -> list[dict]:
                         "name": item.get("name", ""),
                     }
                 )
-
             elif item_type == "tool":
                 events.append(
                     {
@@ -51,7 +61,6 @@ def state_to_events(state: dict) -> list[dict]:
                         "result": item.get("result", {}),
                     }
                 )
-
             elif item_type == "validation":
                 events.append(
                     {
@@ -60,7 +69,6 @@ def state_to_events(state: dict) -> list[dict]:
                         "checks": item.get("checks", []),
                     }
                 )
-
             elif item_type == "classification":
                 events.append(
                     {
@@ -71,33 +79,30 @@ def state_to_events(state: dict) -> list[dict]:
                 )
 
     if state.get("final_answer"):
-        events.append(
-            {
-                "role": "assistant",
-                "content": state["final_answer"],
-            }
-        )
+        events.append({"role": "assistant", "content": state["final_answer"]})
 
     return events
 
 
+# -----------------------------------------------------------------------------
+# Event renderers
+# -----------------------------------------------------------------------------
+
+
 def render_text_message(message: dict) -> str:
     role = message["role"]
-    content = escape(message.get("content", ""))
+    content = render_markdown(message.get("content", ""))
 
-    role_class = {
-        "user": "user",
-        "assistant": "assistant",
-        "system": "system",
-    }.get(role, "assistant")
-
+    role_class = {"user": "user", "assistant": "assistant", "system": "system"}.get(
+        role, "assistant"
+    )
     label = role.capitalize()
 
     return f"""
     <div class="message-row {role_class}">
       <div class="message-bubble text-bubble {role_class}">
         <div class="message-label">{label}</div>
-        <div class="message-content">{content}</div>
+        <div class="message-content markdown-body">{content}</div>
       </div>
     </div>
     """
@@ -211,6 +216,11 @@ def render_event(message: dict) -> str:
     return ""
 
 
+# -----------------------------------------------------------------------------
+# Overview
+# -----------------------------------------------------------------------------
+
+
 def render_available_tool(tool) -> str:
     if isinstance(tool, str):
         return f"""
@@ -273,6 +283,11 @@ def render_overview(state: dict) -> str:
       </div>
     </section>
     """
+
+
+# -----------------------------------------------------------------------------
+# Full page
+# -----------------------------------------------------------------------------
 
 
 def render_chat_html(state: dict) -> str:
@@ -469,8 +484,59 @@ def render_chat_html(state: dict) -> str:
 
     .message-content {{
       line-height: 1.5;
-      white-space: pre-wrap;
       word-break: break-word;
+    }}
+
+    /* Markdown body resets — keeps prose inside bubbles clean */
+    .markdown-body p {{
+      margin: 0 0 8px;
+    }}
+
+    .markdown-body p:last-child {{
+      margin-bottom: 0;
+    }}
+
+    .markdown-body ul,
+    .markdown-body ol {{
+      margin: 0 0 8px;
+      padding-left: 20px;
+    }}
+
+    .markdown-body li {{
+      margin-bottom: 2px;
+    }}
+
+    .markdown-body code {{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: #efefef;
+      border-radius: 4px;
+      padding: 1px 5px;
+    }}
+
+    .markdown-body pre {{
+      background: #fafafa;
+      border: 1px solid #ececec;
+      border-radius: 10px;
+      padding: 12px;
+      overflow: auto;
+    }}
+
+    .markdown-body pre code {{
+      background: none;
+      padding: 0;
+    }}
+
+    .markdown-body strong {{
+      font-weight: 700;
+    }}
+
+    .markdown-body em {{
+      font-style: italic;
+    }}
+
+    .markdown-body a {{
+      color: #2563eb;
     }}
 
     .classification-line {{

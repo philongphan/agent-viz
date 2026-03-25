@@ -1,5 +1,5 @@
 {
-    "system_prompt": "You are an agent ...",
+    "system_prompt": "You are an agent. Look at this guideline:\n# Guideline\n\n- read the rules",
     "available_tools": [
         "list_files",
         "read_file",
@@ -12,7 +12,7 @@
         "get_data"
     ],
     "title": "Document case",
-    "user_prompt": "Find the document in the current directory, extract the person data, compare it with platform <platform_a>, enter it into <platform_b>, upload the document, and archive the file.",
+    "user_prompt": "Find the *document* in the current directory, extract the person data, compare it with platform <platform_a>, enter it into <platform_b>, upload the document, and archive the file.",
     "stats": {
         "turns": 5,
         "tools": 6,
@@ -102,15 +102,15 @@
                     "label": "Data validation",
                     "checks": [
                         {
-                            "name": "First name matches <platform_a>",
+                            "name": "First name",
                             "status": "success"
                         },
                         {
-                            "name": "Last name matches <platform_a>",
+                            "name": "Last name",
                             "status": "success"
                         },
                         {
-                            "name": "Date of birth matches <platform_a>",
+                            "name": "Date of birth",
                             "status": "success"
                         }
                     ]
