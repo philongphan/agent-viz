@@ -224,7 +224,7 @@
         },
         {
             "role": "assistant",
-            "content": "The document is classified, and I will now compare the extracted values with <platform_a>."
+            "content": "The document is classified.\n\n **Next steps**\n\n - I will now compare \n\n - the *extracted* values with <platform_a>."
         },
         {
             "role": "tool",
