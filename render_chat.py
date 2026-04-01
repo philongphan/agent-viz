@@ -1,8 +1,10 @@
 # render_chat.py — renders agent state dict to a standalone HTML conversation view
 
+import argparse
 import json
 import re
 from html import escape
+from pathlib import Path
 
 import markdown as md
 
@@ -14,7 +16,7 @@ import markdown as md
 
 def render_markdown(text: str) -> str:
     # Render # headers as normal-sized bold text instead of <h1>–<h6>
-    text = re.sub(r"^#{1,6}\s+(.+)$", r"**\1**", text, flags=re.MULTILINE)
+    text = re.sub(r"^#{1,6}\\s+(.+)$", r"**\\1**", text, flags=re.MULTILINE)
     return md.markdown(text, extensions=["nl2br"])
 
 
@@ -744,13 +746,57 @@ def render_chat_html(state: dict) -> str:
 """
 
 
+# -----------------------------------------------------------------------------
+# CLI
+# -----------------------------------------------------------------------------
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Render an agent state JSON file to a standalone HTML conversation view.",
+    )
+    parser.add_argument(
+        "--input",
+        nargs="?",
+        default="output/state.json",
+        metavar="INPUT",
+        help="Path to the JSON state file (default: output/state.json)",
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        metavar="OUTPUT",
+        help=(
+            "Path for the rendered HTML file. "
+            "Defaults to the input file's directory with a .html extension "
+            "(e.g. output/state.json → output/state.html)"
+        ),
+    )
+    return parser
+
+
+def resolve_output_path(input_path: str, output_arg: str | None) -> Path:
+    if output_arg is not None:
+        return Path(output_arg)
+    p = Path(input_path)
+    return p.with_suffix(".html")
+
+
 if __name__ == "__main__":
-    with open("state.json", "r", encoding="utf-8") as f:
+    parser = build_arg_parser()
+    args = parser.parse_args()
+
+    input_path = args.input
+    output_path = resolve_output_path(input_path, args.output)
+
+    with open(input_path, "r", encoding="utf-8") as f:
         state = json.load(f)
 
     html = render_chat_html(state)
 
-    with open("./output/conversation.html", "w", encoding="utf-8") as f:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
         f.write(html)
 
-    print("Wrote conversation.html")
+    print(f"Wrote {output_path}")
