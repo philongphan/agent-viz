@@ -29,7 +29,13 @@ Rules:
 # -----------------------------------------------------------------------------
 
 
-def build_state(title: str, input_file: str | None = None) -> dict[str, Any]:
+def build_state(
+    title: str,
+    system_prompt: str,
+    available_tools: list[str],
+    user_prompt: str,
+    input_file: str | None = None,
+) -> dict[str, Any]:
     turns = []
     if input_file:
         turns.append(
@@ -39,7 +45,14 @@ def build_state(title: str, input_file: str | None = None) -> dict[str, Any]:
                 "items": [{"type": "file", "label": "Input file", "name": input_file}],
             }
         )
-    return {"title": title, "turns": turns, "conversation": []}
+    return {
+        "title": title,
+        "system_prompt": system_prompt,
+        "available_tools": available_tools,
+        "user_prompt": user_prompt,
+        "turns": turns,
+        "conversation": [],
+    }
 
 
 def add_tool_turn(
@@ -86,7 +99,15 @@ def run_agent(
         f"Process the file {input_file} according to our guidelines:\n{guideline}"
     )
 
-    state = build_state(title=title, input_file=input_file)
+    available_tools = [t["function"]["name"] for t in TOOLS]
+
+    state = build_state(
+        title=title,
+        system_prompt=SYSTEM_PROMPT,
+        available_tools=available_tools,
+        user_prompt=user_prompt,
+        input_file=input_file,
+    )
     state["conversation"].append({"role": "user", "content": user_prompt})
 
     messages = [
