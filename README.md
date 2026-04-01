@@ -43,12 +43,28 @@ python render_chat.py
 
 Reads `state.json` and writes `./output/conversation.html`.
 
+### 4. Generate the landing page
+
+```bash
+python create_landing.py
+```
+
+Scans `./output/` for `*_conversation.html` files and writes `./output/index.html` — a table linking each document to its conversation and pipeline views.
+
+**Arguments:**
+
+| Argument        | Required | Description                                                              |
+|-----------------|----------|--------------------------------------------------------------------------|
+| `directory`     | no       | Directory to scan for documents (default: `./output`)                    |
+| `-o` / `--output` | no     | Output path for the landing page (default: `<directory>/index.html`)     |
+
 ## File overview
 
-| File                 | Description                           |
-|----------------------|---------------------------------------|
-| `agent.py`           | Agent loop and CLI entry point        |
-| `tools.py`           | Tool implementations and schemas      |
-| `llm.py`             | Shared Azure OpenAI client            |
-| `render_pipeline.py` | Renders the turn pipeline as HTML     |
-| `render_chat.py`     | Renders the full conversation as HTML |
+| File                 | Description                                          |
+|----------------------|------------------------------------------------------|
+| `agent.py`           | Agent loop and CLI entry point                       |
+| `tools.py`           | Tool implementations and schemas                     |
+| `llm.py`             | Shared Azure OpenAI client                           |
+| `render_pipeline.py` | Renders the turn pipeline as HTML                    |
+| `render_chat.py`     | Renders the full conversation as HTML                |
+| `create_landing.py`  | Generates an HTML index page linking all agent runs  |
