@@ -15,8 +15,10 @@ import markdown as md
 
 
 def render_markdown(text: str) -> str:
+    # Escape < so placeholder tokens like <name> are not swallowed as HTML tags
+    text = text.replace("<", "&lt;")
     # Render # headers as normal-sized bold text instead of <h1>–<h6>
-    text = re.sub(r"^#{1,6}\\s+(.+)$", r"**\\1**", text, flags=re.MULTILINE)
+    text = re.sub(r"^#{1,6}\s+(.+)$", r"**\1**", text, flags=re.MULTILINE)
     return md.markdown(text, extensions=["nl2br"])
 
 
@@ -30,13 +32,25 @@ def pretty_json(value):
 
 
 def state_to_events(state: dict) -> list[dict]:
+    user_prompt = state.get("user_prompt")
+
     if state.get("conversation"):
-        return state["conversation"]
+        events = list(state["conversation"])
+
+        # The conversation array often stores a short plain-text user message.
+        # Replace it with user_prompt when available so markdown is preserved.
+        if user_prompt:
+            for i, event in enumerate(events):
+                if event.get("role") == "user":
+                    events[i] = {**event, "content": user_prompt}
+                    break
+
+        return events
 
     events = []
 
-    if state.get("user_prompt"):
-        events.append({"role": "user", "content": state["user_prompt"]})
+    if user_prompt:
+        events.append({"role": "user", "content": user_prompt})
 
     for turn in state.get("turns", []):
         if turn.get("assistant_summary"):
@@ -251,14 +265,14 @@ def render_available_tool(tool) -> str:
 
 
 def render_overview(state: dict) -> str:
-    system_prompt = escape(state.get("system_prompt", ""))
+    system_prompt_raw = state.get("system_prompt", "")
     available_tools = state.get("available_tools", [])
 
     tools_html = "".join(render_available_tool(tool) for tool in available_tools)
 
     system_prompt_html = (
-        f'<pre class="system-prompt-block">{system_prompt}</pre>'
-        if system_prompt
+        f'<div class="system-prompt-block markdown-body">{render_markdown(system_prompt_raw)}</div>'
+        if system_prompt_raw
         else '<div class="empty-note">No system prompt provided.</div>'
     )
 
@@ -369,12 +383,9 @@ def render_chat_html(state: dict) -> str:
       border: 1px solid #ececec;
       border-radius: 10px;
       background: #ffffff;
-      font-size: 12px;
-      line-height: 1.45;
-      overflow: auto;
-      white-space: pre-wrap;
+      font-size: 13px;
+      line-height: 1.5;
       word-break: break-word;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }}
 
     .tools-grid {{
@@ -489,7 +500,7 @@ def render_chat_html(state: dict) -> str:
       word-break: break-word;
     }}
 
-    /* Markdown body resets — keeps prose inside bubbles clean */
+    /* Markdown body resets — keeps prose inside bubbles and overview clean */
     .markdown-body p {{
       margin: 0 0 8px;
     }}
@@ -506,6 +517,19 @@ def render_chat_html(state: dict) -> str:
 
     .markdown-body li {{
       margin-bottom: 2px;
+    }}
+
+    .markdown-body blockquote {{
+      margin: 0 0 8px;
+      padding: 6px 12px;
+      border-left: 3px solid #d0d0d0;
+      color: #555;
+      background: #f9f9f9;
+      border-radius: 0 6px 6px 0;
+    }}
+
+    .markdown-body blockquote p {{
+      margin: 0;
     }}
 
     .markdown-body code {{
@@ -756,7 +780,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         description="Render an agent state JSON file to a standalone HTML conversation view.",
     )
     parser.add_argument(
-        "--input",
+        "input",
         nargs="?",
         default="output/state.json",
         metavar="INPUT",
