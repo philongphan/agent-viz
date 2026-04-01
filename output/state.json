@@ -34,7 +34,7 @@
                     "name": "extract_data",
                     "status": "success",
                     "arguments": {
-                        "content": "<document_type>\\nFirst name: <first_name>\\nLast name: <last_name>\\nDate of birth: <date_of_birth>\\nPlace of birth: <place_of_birth>",
+                        "content": "<document_type>\nFirst name: <first_name>\nLast name: <last_name>\nDate of birth: <date_of_birth>\nPlace of birth: <place_of_birth>",
                         "document_type": "<document_type>"
                     },
                     "result": {
@@ -68,7 +68,7 @@
                     },
                     "result": {
                         "path": "skills/rules/rules_<document_type>.txt",
-                        "content": "Required checks for <document_type> processing:\\n- Verify first name\\n- Verify last name\\n- Verify date of birth\\n- Upload final document\\n- Archive source file"
+                        "content": "Required checks for <document_type> processing:\n- Verify first name\n- Verify last name\n- Verify date of birth\n- Upload final document\n- Archive source file"
                     }
                 }
             ]
@@ -202,7 +202,7 @@
             "name": "extract_data",
             "status": "success",
             "arguments": {
-                "content": "<document_type>\\nFirst name: <first_name>\\nLast name: <last_name>\\nDate of birth: <date_of_birth>\\nPlace of birth: <place_of_birth>",
+                "content": "<document_type>\nFirst name: <first_name>\nLast name: <last_name>\nDate of birth: <date_of_birth>\nPlace of birth: <place_of_birth>",
                 "document_type": "<document_type>"
             },
             "result": {
@@ -234,7 +234,7 @@
             },
             "result": {
                 "path": "skills/rules/rules_<document_type>.txt",
-                "content": "Required checks for <document_type> processing:\\n- Verify first name\\n- Verify last name\\n- Verify date of birth\\n- Upload final document\\n- Archive source file"
+                "content": "Required checks for <document_type> processing:\n- Verify first name\n- Verify last name\n- Verify date of birth\n- Upload final document\n- Archive source file"
             }
         },
         {
